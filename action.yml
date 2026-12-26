@@ -1,5 +1,6 @@
 name: "DeployGuard AI Risk Check"
 description: "Deterministic, explainable deployment risk scoring and YAML policy checks for migrations, flags, CI, and incidents."
+author: "LexKurion"
 branding:
   icon: "check-circle"
   color: "blue"
@@ -20,6 +21,9 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
     - name: Run deployguard-ai analyze
       shell: bash
       env:
