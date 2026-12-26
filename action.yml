@@ -1,0 +1,34 @@
+name: "DeployGuard AI Risk Check"
+description: "Deterministic, explainable deployment risk scoring and YAML policy checks for migrations, flags, CI, and incidents."
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  file:
+    description: "Path to deployment JSON input file"
+    required: true
+  policy:
+    description: "Optional path to YAML policy file"
+    required: false
+    default: ""
+  format:
+    description: "Output format: text or json"
+    required: false
+    default: "text"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run deployguard-ai analyze
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_FORMAT: ${{ inputs.format }}
+      run: |
+        ARGS=(analyze "$INPUT_FILE")
+        if [ -n "$INPUT_POLICY" ]; then ARGS+=(--policy "$INPUT_POLICY"); fi
+        if [ "$INPUT_FORMAT" = "json" ]; then ARGS+=(--json); fi
+        node "$ACTION_PATH/bin/deployguard-ai.ts" "${ARGS[@]}"
