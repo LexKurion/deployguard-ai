@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/LexKurion/deployguard-ai/actions/workflows/ci.yml"><img src="https://github.com/LexKurion/deployguard-ai/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://www.npmjs.com/package/@lexkurion/deployguard-ai"><img src="https://img.shields.io/npm/v/@lexkurion/deployguard-ai?style=flat-square&color=0ea5e9" alt="npm" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Node-%3E%3D22.18-1d4ed8?style=flat-square&logo=node.js&logoColor=white" alt="Node >=22.18" />
   <img src="https://img.shields.io/badge/Dependencies-0%20runtime-0f172a?style=flat-square" alt="Zero Dependencies" />
@@ -15,6 +16,13 @@
 </p>
 
 ---
+
+
+### Run instantly with `npx`
+
+```bash
+npx -y @lexkurion/deployguard-ai --help
+```
 
 Explainable, deterministic deployment risk checks for migration scripts, feature flag rollouts, CI, infrastructure diffs, and recent unresolved incidents. It does not make an opaque model call: every score is a sum of printed evidence signals.
 
