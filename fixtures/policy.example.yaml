@@ -1,0 +1,4 @@
+blockOnFailedCi: true
+blockRiskScore: 70
+highRolloutPercent: 75
+recentIncidentDays: 7

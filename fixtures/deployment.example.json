@@ -1,0 +1,7 @@
+{
+  "migrations": ["CREATE INDEX CONCURRENTLY idx_orders_status ON orders(status)"],
+  "featureFlags": [{ "name": "new-checkout", "enabled": true, "rolloutPercent": 25 }],
+  "ci": { "passed": true, "failedChecks": [] },
+  "infrastructureChanges": ["Increase api replicas from 3 to 4"],
+  "incidents": [{ "severity": "high", "resolved": true, "ageDays": 2, "summary": "Previous checkout outage" }]
+}
