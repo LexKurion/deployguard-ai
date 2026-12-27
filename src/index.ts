@@ -27,7 +27,7 @@ export const defaultPolicy: DeployPolicy = {
 export function parseYamlPolicy(text: string): Partial<DeployPolicy> {
   const policy: Partial<DeployPolicy> = {};
   for (const [lineIndex, raw] of text.split(/\r?\n/).entries()) {
-    const line = raw.replace(/\s+#.*$/, "").trim();
+    const line = raw.replace(/(^|\s+)#.*$/, "").trim();
     if (!line || line.endsWith(":")) continue;
     const match = /^([A-Za-z][A-Za-z0-9]*):\s*(.+)$/.exec(line);
     if (!match) throw new Error(`Invalid YAML policy at line ${lineIndex + 1}`);
@@ -46,21 +46,47 @@ export function parseYamlPolicy(text: string): Partial<DeployPolicy> {
   return policy;
 }
 
+// A wrong type must not read as "no risk", so reject it instead of scoring it.
+function validateInput(input: unknown): void {
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  const check = (ok: boolean, field: string) => {
+    if (!ok) throw new Error(`Invalid deployment input: ${field}`);
+  };
+  const optional = (v: unknown, type: "boolean" | "number" | "string") => v === undefined || typeof v === type;
+  const strings = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(item => typeof item === "string"));
+  const objects = (v: unknown, valid: (item: Record<string, unknown>) => boolean) =>
+    v === undefined || (Array.isArray(v) && v.every(item => isObject(item) && valid(item)));
+
+  check(isObject(input), "expected a JSON object");
+  const { migrations, featureFlags, ci, infrastructureChanges, incidents } = input as Record<string, unknown>;
+  check(strings(migrations), "migrations must be an array of strings");
+  check(strings(infrastructureChanges), "infrastructureChanges must be an array of strings");
+  check(ci === undefined || (isObject(ci) && optional(ci.passed, "boolean") && strings(ci.failedChecks)),
+    "ci needs a boolean passed and a string array failedChecks");
+  check(objects(featureFlags, f => typeof f.name === "string" && optional(f.enabled, "boolean") && optional(f.rolloutPercent, "number")),
+    "featureFlags entries need a string name, boolean enabled and numeric rolloutPercent");
+  check(objects(incidents, i => typeof i.severity === "string" && optional(i.resolved, "boolean") && optional(i.ageDays, "number")),
+    "incidents entries need a string severity, boolean resolved and numeric ageDays");
+}
+
 export function analyzeDeployment(input: DeploymentInput, overrides: Partial<DeployPolicy> = {}): RiskReport {
+  validateInput(input);
   const policy = { ...defaultPolicy, ...overrides };
   const signals: RiskSignal[] = [];
   const add = (source: string, detail: string, points: number, severity: RiskSignal["severity"] = "warning") => {
     signals.push({ source, detail, points, severity });
   };
   for (const migration of input.migrations ?? []) {
-    if (/\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM)\b/i.test(migration)) {
+    if (/\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE|DELETE\s+FROM)\b/i.test(migration)
+      // PostgreSQL lets ALTER TABLE drop a column without the COLUMN keyword.
+      || /\bALTER\s+TABLE\b[^;]*?\bDROP\b(?!\s+(?:CONSTRAINT|NOT\s+NULL|DEFAULT|EXPRESSION|IDENTITY)\b)/i.test(migration)) {
       add("migration", `Destructive database operation: ${migration.slice(0, 140)}`, 35);
-    } else if (/\bALTER\s+TABLE\b/i.test(migration) && /\bNOT\s+NULL\b/i.test(migration) && !/\bDEFAULT\b/i.test(migration)) {
+    } else if (/\bALTER\s+TABLE\b/i.test(migration) && /\bNOT\s+NULL\b/i.test(migration.replace(/\bDROP\s+NOT\s+NULL\b/gi, "")) && !/\bDEFAULT\b/i.test(migration)) {
       add("migration", `Required column without a default may lock or fail: ${migration.slice(0, 140)}`, 20);
     }
   }
   for (const flag of input.featureFlags ?? []) {
-    const rollout = flag.rolloutPercent ?? (flag.enabled ? 100 : 0);
+    const rollout = flag.enabled === false ? 0 : flag.rolloutPercent ?? (flag.enabled ? 100 : 0);
     if (rollout >= policy.highRolloutPercent) {
       add("feature-flag", `${flag.name} rollout is ${rollout}%`, 15);
     }
@@ -77,7 +103,7 @@ export function analyzeDeployment(input: DeploymentInput, overrides: Partial<Dep
     }
   }
   for (const incident of input.incidents ?? []) {
-    if (!incident.resolved && (incident.ageDays ?? Number.POSITIVE_INFINITY) <= policy.recentIncidentDays
+    if (!incident.resolved && (incident.ageDays ?? 0) <= policy.recentIncidentDays
       && /critical|high|sev[- ]?1|sev[- ]?2/i.test(incident.severity)) {
       add("incident", `Recent unresolved ${incident.severity} incident${incident.summary ? `: ${incident.summary}` : ""}`, 20);
     }
