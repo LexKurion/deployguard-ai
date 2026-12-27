@@ -41,7 +41,7 @@ Run directly after building with `node bin/deployguard-ai.ts`.
 deployguard-ai analyze fixtures/deployment.example.json --policy fixtures/policy.example.yaml --json
 ```
 
-The JSON input accepts `migrations` (SQL strings), `featureFlags` (name, enabled, rolloutPercent), `ci` (passed and failedChecks), `infrastructureChanges` (change descriptions), and `incidents` (severity, resolved, ageDays, summary). The result includes `score` (0–100), `decision`, individual signals, warnings, and blockers. A blocked deployment exits `1`; malformed input exits `2`.
+The JSON input accepts `migrations` (SQL strings), `featureFlags` (name, enabled, rolloutPercent), `ci` (passed and failedChecks), `infrastructureChanges` (change descriptions), and `incidents` (severity, resolved, ageDays, summary). A flag with `enabled: false` counts as 0%, and an incident without `ageDays` counts as recent. The result includes `score` (0–100), `decision`, individual signals, warnings, and blockers. A blocked deployment exits `1`; malformed input exits `2`.
 
 ## Configuration
 
